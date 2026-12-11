@@ -1,19 +1,22 @@
-# ATmega328P Microclimate Monitoring & Control System
+# Arduino Uno Microclimate Monitor (VS Code / PlatformIO)
 
-An autonomous bare-metal embedded system built on the **ATmega328P (Arduino Uno)** microcontroller for real-time microclimate monitoring, sensor redundancy, and hysteresis-based thermal control.
+Цей проєкт — автономна система моніторингу мікроклімату та керування індикацією, написана мовою C для мікроконтролера ATmega328P (Arduino Uno). Прошивка розроблялася в середовищі VS Code з використанням PlatformIO.
 
-## Key Features
-* **Cooperative Multitasking:** Non-blocking task scheduling implemented via **Protothreads** and a 1 ms hardware timer interrupt (`TIMER0_COMPA`).
-* **Multi-Protocol Communication:**
-  * **I2C Bus:** Drives an LCD 1602 display (`0x27`), reads barometric pressure and temperature from BMP180 (`0x77`), and tracks real-time via DS1307/DS3231 RTC.
-  * **1-Wire / Single-Wire:** Polls DS18B20 / DHT11 sensors as an automatic failover backup channel (`1D/2D` source switching).
-  * **UART (9600 bps):** Bidirectional telemetry logging, live sensor diagnostics, and runtime command control.
-* **FSM User Interface:** Multi-screen LCD menu managed by a Finite State Machine (telemetry, setpoint/author info, sensor connection status `FOUND / NOT FOUND`, and custom animations).
-* **Hardware Control & Debouncing:** Software-debounced push-button input (short press to switch screens, long press to adjust temperature setpoint by `0.5 °C`) and hysteresis-based LED actuator control (`±0.5 °C`).
-* **Modular Architecture:** Structured with clean Hardware Abstraction Layers (`hal_i2c`, `hal_uart`) and decoupled device drivers.
+Основна ідея проєкту полягає в тому, щоб організувати паралельну роботу кількох периферійних пристроїв без блокуючих затримок (delay). Для цього я використала кооперативну багатозадачність на основі протопотоків (Protothreads) та апаратний таймер переривань, який відраховує системний час із кроком 1 мс.
 
-## Tech Stack
-* **Microcontroller:** ATmega328P (16 MHz)
-* **Language:** Bare-metal C (`avr-libc`, direct register manipulation)
-* **Architecture:** Protothreads, Finite State Machine (FSM), HAL
-* **Interfaces:** I2C (TWI), 1-Wire, UART
+Що вміє система:
+- Працює по шині I2C одночасно з трьома пристроями: символьним дисплеєм LCD 1602 (адреса 0x27), датчиком температури й тиску BMP180 (адреса 0x77) та годинником реального часу RTC (DS1307/DS3231).
+- Опитує резервний датчик температури по інтерфейсу 1-Wire (DS18B20 / DHT11). Якщо основний I2C-сенсор відключається або не відповідає, система автоматично перемикається на резервний канал (1D/2D) і показує статус кожного датчика на екрані (FOUND або NOT FOUND).
+- Керує екранами дисплея через скінченний автомат (FSM). Можна переглядати поточний час, температуру, тиск, задану уставку температури та просту анімацію дощу.
+- Реагує на натискання тактової кнопки з програмним антибрязкотом: коротке натискання перемикає екрани, а довге змінює температурну уставку з кроком 0.5 °C.
+- Керує світлодіодом на виводі D4 за принципом гістерезису (±0.5 °C), імітуючи роботу нагрівача при зниженні температури нижче заданої межі.
+- Відправляє телеметрію в UART-термінал (9600 бод) та приймає команди для налагодження або паузи виводу.
+
+Структура коду:
+Проєкт розбитий на окремі модулі, щоб відокремити роботу з регістрами мікроконтролера від логіки самої програми:
+- main.c — ініціалізація таймера, переривань та головний цикл планувальника протопотоків.
+- hal_i2c, hal_uart — модулі низькорівневої роботи з інтерфейсами I2C та UART.
+- lcd_i2c, sensors, rtc_ds1307 — драйвери для роботи з дисплеєм, датчиками та годинником.
+- pt.h — бібліотека протопотоків для неблокуючого виконання задач.
+
+Для збірки та завантаження прошивки на плату використовувався VS Code (PlatformIO) та стандартний компілятор avr-gcc.
